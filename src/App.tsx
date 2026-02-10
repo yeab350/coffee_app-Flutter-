@@ -2,12 +2,6 @@ import type { FormEvent } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import './App.css'
-
-const backgroundVideos = [
-  '/Coffee%20background%201.mp4',
-  '/Coffee%20background%202.mp4',
-  '/Coffee%20background%203.mp4',
-]
 const coffeeImageFallbackSrc = '/coffee-placeholder.svg'
 
 type Coffee = {
@@ -336,8 +330,8 @@ const saveCartForEmail = (email: string, items: CartItem[]) => {
 function App() {
   const navigate = useNavigate()
   const location = useLocation()
-  const showBackgroundVideo = location.pathname === '/'
-  const pageClassName = showBackgroundVideo ? 'page page--with-video' : 'page page--interior'
+  const isHome = location.pathname === '/'
+  const pageClassName = isHome ? 'page page--home' : 'page page--interior'
   const [catalog, setCatalog] = useState<Coffee[]>(initialCoffeeCatalog)
   const [isCatalogLoading, setIsCatalogLoading] = useState(false)
   const [bagSize, setBagSize] = useState<number>(1)
@@ -368,6 +362,40 @@ function App() {
   const [toastNotice, setToastNotice] = useState<ToastNotice | null>(null)
   const [currentUser, setCurrentUser] = useState<AccountProfile | null>(null)
   const [authReady, setAuthReady] = useState(false)
+
+  useEffect(() => {
+    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+    const targets = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'))
+    if (!targets.length) return
+
+    if (prefersReducedMotion) {
+      targets.forEach((el) => {
+        el.classList.remove('reveal')
+        el.classList.add('is-revealed')
+      })
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const el = entry.target as HTMLElement
+          if (entry.isIntersecting) {
+            el.classList.add('is-revealed')
+            observer.unobserve(el)
+          }
+        })
+      },
+      { threshold: 0.14, rootMargin: '0px 0px -8% 0px' },
+    )
+
+    targets.forEach((el) => {
+      el.classList.add('reveal')
+      observer.observe(el)
+    })
+
+    return () => observer.disconnect()
+  }, [location.pathname, catalog.length, orders.length, cartItems.length])
   const [isBootLoading, setIsBootLoading] = useState(() => Boolean(getStoredToken()))
   const [adminSummary, setAdminSummary] = useState<AdminSummary | null>(null)
   const [isAdminLoading, setIsAdminLoading] = useState(false)
@@ -494,38 +522,10 @@ function App() {
 
   const [pendingCartDraft, setPendingCartDraft] = useState<PendingCartDraft | null>(null)
   const [isRoastPromptOpen, setIsRoastPromptOpen] = useState(false)
-  const [backgroundVideoIndex, setBackgroundVideoIndex] = useState(0)
-  const backgroundVideoRef = useRef<HTMLVideoElement | null>(null)
   const cartSectionRef = useRef<HTMLElement | null>(null)
   const orderTimers = useRef<Record<string, { roasting?: number; fulfilled?: number }>>({})
 
   const primaryAdminEmail = adminSummary?.primaryAdminEmail
-
-  useEffect(() => {
-    const video = backgroundVideoRef.current
-    if (!video) {
-      return
-    }
-
-    try {
-      video.load()
-      const playResult = video.play()
-      if (playResult && typeof (playResult as Promise<void>).catch === 'function') {
-        ;(playResult as Promise<void>).catch(() => {
-          // Autoplay can be blocked; ignore.
-        })
-      }
-    } catch {
-      // Ignore if the browser blocks autoplay or video isn't ready.
-    }
-  }, [backgroundVideoIndex])
-
-  const handleBackgroundVideoEnded = () => {
-    if (backgroundVideos.length <= 1) {
-      return
-    }
-    setBackgroundVideoIndex((index) => (index + 1) % backgroundVideos.length)
-  }
 
   const totalPercent = useMemo(
     () => blendRows.reduce((sum, row) => sum + Number(row.percent || 0), 0),
@@ -1264,24 +1264,6 @@ function App() {
 
   return (
     <>
-      {showBackgroundVideo ? (
-        <div className="bg-video" aria-hidden="true">
-          <video
-            className="bg-video__media"
-            autoPlay
-            muted
-            playsInline
-            preload="metadata"
-            onEnded={handleBackgroundVideoEnded}
-            ref={backgroundVideoRef}
-          >
-            <source
-              src={backgroundVideos[backgroundVideoIndex] ?? backgroundVideos[0]}
-              type="video/mp4"
-            />
-          </video>
-        </div>
-      ) : null}
       <div className={pageClassName}>
         {renderSiteHeader()}
         <Routes>
@@ -1289,7 +1271,7 @@ function App() {
             path="/"
             element={
               <>
-                <header className="hero">
+                <header className="hero" data-reveal>
                   <div className="hero__badge">From farm to cup</div>
                   <h1 className="hero__title">Abyssinia coffee</h1>
                   <p className="hero__subtitle">
@@ -1314,7 +1296,35 @@ function App() {
                   </div>
                 </header>
 
-                <section className="section section--alt">
+                <section className="section section--media" aria-label="Coffee gallery" data-reveal>
+                  <div className="media-split">
+                    <figure className="media-split__image" data-reveal style={{ '--reveal-delay': '0ms' } as React.CSSProperties}>
+                      <img
+                        src="/mike-kenneally-tNALoIZhqVM-unsplash.jpg"
+                        alt="Fresh coffee and brewing moment"
+                        loading="eager"
+                      />
+                    </figure>
+                    <div className="media-split__content" data-reveal style={{ '--reveal-delay': '60ms' } as React.CSSProperties}>
+                      <div className="hero__badge">Origin stories</div>
+                      <h2 className="media-split__title">Lots you can taste</h2>
+                      <p className="media-split__text">
+                        Each coffee in our lineup is selected for clarity and sweetness. Expect bright florals from
+                        washed lots, jammy fruit from naturals, and heritage depth from forest coffees.
+                      </p>
+                      <div className="media-split__actions">
+                        <Link className="hero__ghost hero__ghost--minimal" to="/coffee">
+                          Explore the catalog
+                        </Link>
+                        <Link className="hero__ghost hero__ghost--minimal" to="/coffee#custom-order">
+                          Build a blend
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="section section--alt" data-reveal>
                   <div className="section__header">
                     <h2>Types of coffee available</h2>
                     <p>
@@ -1324,32 +1334,58 @@ function App() {
                     </p>
                   </div>
                   <div className="details-grid">
-                    <div className="details-card">
+                    <div className="details-card" data-reveal>
                       <h3>Natural</h3>
                       <p>Whole cherries dried for ripe fruit sweetness and a round, fuller body.</p>
                     </div>
-                    <div className="details-card">
+                    <div className="details-card" data-reveal>
                       <h3>Washed</h3>
                       <p>Clean fermentation and rinsing for crisp florals, citrus lift, and tea-like clarity.</p>
                     </div>
-                    <div className="details-card">
+                    <div className="details-card" data-reveal>
                       <h3>Forest coffee</h3>
                       <p>Traditionally collected from forest systems for a distinctive, heritage-driven profile.</p>
                     </div>
-                    <div className="details-card">
+                    <div className="details-card" data-reveal>
                       <h3>Single origins</h3>
                       <p>Compare regions side-by-side: Yirgacheffe, Sidamo, Guji, Harrar, Limu, Bench Maji, and Kaffa.</p>
                     </div>
                   </div>
                 </section>
 
-                <section className="section">
+                <section className="section section--media" aria-label="Coffee processing images" data-reveal>
+                  <div className="media-collage">
+                    <figure
+                      className="media-collage__tile media-collage__tile--a"
+                      data-reveal
+                      style={{ '--reveal-delay': '0ms' } as React.CSSProperties}
+                    >
+                      <img src="/Coffee-production-1024x741.png" alt="Coffee production" loading="lazy" />
+                    </figure>
+                    <figure
+                      className="media-collage__tile media-collage__tile--b"
+                      data-reveal
+                      style={{ '--reveal-delay': '60ms' } as React.CSSProperties}
+                    >
+                      <img src="/BenefitsOfCoffee_600x450.jpg" alt="Coffee benefits" loading="lazy" />
+                    </figure>
+                    <figure
+                      className="media-collage__tile media-collage__tile--c"
+                      data-reveal
+                      style={{ '--reveal-delay': '120ms' } as React.CSSProperties}
+                    >
+                      <img src="/shutterstock-326070713.webp" alt="Coffee beans and cup" loading="lazy" />
+                    </figure>
+                  </div>
+                </section>
+
+                <section className="section" data-reveal>
                   <div className="section__header">
                     <h2>How it’s collected, roasted, and grounded</h2>
                     <p>Three steps, handled with care from farm to cup.</p>
                   </div>
                   <div className="details-grid">
-                    <div className="details-card">
+                    <div className="details-card" data-reveal>
                       <h3>Collected</h3>
                       <p>
                         Our lots come from smallholders and washing stations across Ethiopia. Cherries are
@@ -1357,7 +1393,7 @@ function App() {
                         sweetness, florals, and clean acidity.
                       </p>
                     </div>
-                    <div className="details-card">
+                    <div className="details-card" data-reveal>
                       <h3>Roasted</h3>
                       <p>
                         We roast to order and cool quickly to lock in aromatics. Every batch is handled with care—
@@ -1369,7 +1405,7 @@ function App() {
                         and a finish that stays clean.
                       </p>
                     </div>
-                    <div className="details-card">
+                    <div className="details-card" data-reveal>
                       <h3>Grounded</h3>
                       <p>
                         Choose whole bean or roasted & ground. If you pick ground, we match it to your brew method
@@ -1379,7 +1415,7 @@ function App() {
                   </div>
                 </section>
 
-                <section className="section section--alt">
+                <section className="section section--alt" data-reveal>
                   <div className="section__header">
                     <h2>Fulfilment & future roadmap</h2>
                     <p>
@@ -1388,18 +1424,18 @@ function App() {
                     </p>
                   </div>
                   <div className="details-grid">
-                    <div className="details-card">
+                    <div className="details-card" data-reveal>
                       <h3>Dispatch cadence</h3>
                       <p>Mondays & Thursdays. Place custom blends 24 hours before to guarantee roast slots.</p>
                     </div>
-                    <div className="details-card">
+                    <div className="details-card" data-reveal>
                       <h3>Upcoming mobile app</h3>
                       <p>
                         Mobile ordering launches next. Expect brew logging, subscription management, and push
                         alerts when micro-lots drop.
                       </p>
                     </div>
-                    <div className="details-card">
+                    <div className="details-card" data-reveal>
                       <h3>Wholesale support</h3>
                       <p>
                         Dedicated account specialists, brew recipes, and telemetry exports for each roast
@@ -1416,10 +1452,21 @@ function App() {
             path="/coffee"
             element={
               <>
-                <section className="section" id="catalog">
+                <section className="section" id="catalog" data-reveal>
+                  <div className="section__header" data-reveal style={{ '--reveal-delay': '0ms' } as React.CSSProperties}>
+                    <h2>Coffee list</h2>
+                    <p>
+                      Explore our current lineup, then add a bag to your cart or build a custom blend below.
+                    </p>
+                  </div>
                   <div className="catalog">
-                    {catalog.map((coffee) => (
-                      <article className="coffee-card" key={coffee.id}>
+                    {catalog.map((coffee, index) => (
+                      <article
+                        className="coffee-card"
+                        data-reveal
+                        style={{ '--reveal-delay': `${Math.min(index, 10) * 45}ms` } as React.CSSProperties}
+                        key={coffee.id}
+                      >
                         <div className="coffee-card__image" aria-hidden="true">
                           <img
                             src={`/coffees/${coffee.id}.jpg`}
@@ -1481,12 +1528,12 @@ function App() {
                   ) : null}
                 </section>
 
-                <section className="section" id="custom-order" ref={blendSectionRef}>
+                <section className="section" id="custom-order" ref={blendSectionRef} data-reveal>
                   <div className="section__header">
                     <h2>Custom order</h2>
                     <p>Build your order by percentage, choose total kilograms and a bag size, and we’ll tell you how many bags that makes.</p>
                   </div>
-                  <div className={`blend-card ${highlightBlend ? 'blend-card--pulse' : ''}`}>
+                  <div className={`blend-card ${highlightBlend ? 'blend-card--pulse' : ''}`} data-reveal>
                     <div className="blend-card__row">
                       <label>Order size</label>
                       <div className="blend-row__field">
@@ -1615,7 +1662,7 @@ function App() {
             path="/orders"
             element={
               <>
-                <div className="orders-header">
+                <div className="orders-header" data-reveal>
                   <div className="orders-header__intro">
                     <div className="hero__badge">Cart & orders</div>
                     <h1 className="hero__title">Cart and order history</h1>
@@ -1633,20 +1680,25 @@ function App() {
                   </div>
                 </div>
 
-                <section className="section" id="cart" ref={cartSectionRef}>
+                <section className="section" id="cart" ref={cartSectionRef} data-reveal>
                   <div className="section__header">
                     <h2>Cart</h2>
                     <p>Stage your custom bags before sending them to the roastery queue.</p>
                   </div>
-                  <div className={`cart-panel ${cartPulse ? 'cart-panel--pulse' : ''}`}>
+                  <div className={`cart-panel ${cartPulse ? 'cart-panel--pulse' : ''}`} data-reveal>
                     {isCartHydrating ? (
                       <div className="cart-empty">Loading your cart…</div>
                     ) : cartItems.length === 0 ? (
                       <div className="cart-empty">Your cart is empty. Head back to coffees to build a blend.</div>
                     ) : (
                       <div className="cart-grid">
-                        {cartItems.map((item) => (
-                          <article className="cart-item" key={item.id}>
+                        {cartItems.map((item, index) => (
+                          <article
+                            className="cart-item"
+                            data-reveal
+                            style={{ '--reveal-delay': `${Math.min(index, 10) * 45}ms` } as React.CSSProperties}
+                            key={item.id}
+                          >
                             <div className="cart-item__header">
                               <span className="cart-item__timestamp">
                                 {dateFormatter.format(item.createdAt)} · {timeFormatter.format(item.createdAt)}
@@ -1688,7 +1740,7 @@ function App() {
                   </div>
                 </section>
 
-                <section className="section" id="orders">
+                <section className="section" id="orders" data-reveal>
                   <div className="section__header">
                     <h2>Order history</h2>
                     <p>Follow every batch as it moves from queue to roastery to fulfilment.</p>
@@ -1701,8 +1753,13 @@ function App() {
                     <div className="history-empty">No orders yet—checkout a cart to start your history.</div>
                   ) : (
                     <div className="history-grid">
-                      {orders.map((order) => (
-                        <article className="order-card" key={order._id}>
+                      {orders.map((order, index) => (
+                        <article
+                          className="order-card"
+                          data-reveal
+                          style={{ '--reveal-delay': `${Math.min(index, 10) * 45}ms` } as React.CSSProperties}
+                          key={order._id}
+                        >
                           <div className="order-card__header">
                             <span className="order-card__reference">{order.reference}</span>
                             <span className={`status-badge status-badge--${order.status.toLowerCase()}`}>
@@ -1746,7 +1803,7 @@ function App() {
             element={
               !authReady ? (
                 <>
-                  <div className="orders-header">
+                  <div className="orders-header" data-reveal>
                     <div className="orders-header__intro">
                       <div className="hero__badge">Admin</div>
                       <h1 className="hero__title">Admin dashboard</h1>
@@ -1759,7 +1816,7 @@ function App() {
                 <Navigate to="/" replace />
               ) : (
                 <>
-                  <div className="orders-header">
+                  <div className="orders-header" data-reveal>
                     <div className="orders-header__intro">
                       <div className="hero__badge">Admin</div>
                       <h1 className="hero__title">Admin dashboard</h1>
@@ -1769,7 +1826,7 @@ function App() {
                     </div>
                   </div>
 
-                  <section className="section" id="admin">
+                  <section className="section" id="admin" data-reveal>
                     <div className="section__header">
                       <h2>Overview</h2>
                       <p>
@@ -1779,7 +1836,7 @@ function App() {
                       </p>
                     </div>
 
-                    <div className="cart-panel">
+                    <div className="cart-panel" data-reveal>
                       {(() => {
                         if (isAdminLoading) {
                           return <div className="history-empty">Loading users…</div>
@@ -1795,7 +1852,7 @@ function App() {
                             {adminSummary.users
                               .slice()
                               .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
-                              .map((user) => {
+                              .map((user, index) => {
                                 const email = normaliseEmail(user.email)
                                 const role = user.role
                                 const totalSpent = user.totalSpent ?? 0
@@ -1803,7 +1860,12 @@ function App() {
                                   Boolean(primaryCanPromote) && role !== 'admin' && email !== normaliseEmail(primaryAdminEmail || '')
 
                                 return (
-                                  <article className="order-card" key={email}>
+                                  <article
+                                    className="order-card"
+                                    data-reveal
+                                    style={{ '--reveal-delay': `${Math.min(index, 10) * 45}ms` } as React.CSSProperties}
+                                    key={email}
+                                  >
                                     <div className="order-card__header">
                                       <span className="order-card__reference">{user.name}</span>
                                       <span className={`status-badge status-badge--${role === 'admin' ? 'fulfilled' : 'queued'}`}>
